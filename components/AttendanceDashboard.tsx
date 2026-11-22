@@ -1,9 +1,11 @@
 import {router, useFocusEffect, type Href} from 'expo-router';
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, StyleSheet, Text, View, type ScrollViewInstance} from 'react-native';
+import {ActivityIndicator, Alert, Pressable, StyleSheet, Text, View, type ScrollViewInstance} from 'react-native';
 import {LinearGradient} from 'expo-linear-gradient';
-import {MaterialCommunityIcons} from '@expo/vector-icons';
+import {MaterialCommunityIcons} from './icons';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {DepartmentTile} from './tiles';
+import {PrincipalTimetable} from './PrincipalTimetable';
 import {DEPARTMENTS, formatLiveDate} from '@/data/demoData';
 import {AppCard, AppHeader, AppTextInput, ErrorMessage, Page, PrimaryButton, colors} from './ui';
 import {SelectionChip} from './ManagementControls';
@@ -36,6 +38,7 @@ export default function AttendanceDashboard() {
   const [account, setAccount] = useState<ManagedAccount | null>(null);
   const [rejectingAccountId, setRejectingAccountId] = useState<string | null>(null);
   const [accountActionError, setAccountActionError] = useState('');
+  const [activeTab, setActiveTab] = useState<'home' | 'classes' | 'profile'>('home');
   const sequence = useRef(0);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const loadedDate = useRef('');
@@ -85,9 +88,18 @@ export default function AttendanceDashboard() {
       {text: 'Reject account', style: 'destructive', onPress: () => {void rejectAccount(user);}},
     ]);
   }
+  function selectTab(tab: 'home' | 'classes' | 'profile') {
+    setActiveTab(tab);
+    if (tab === 'profile') router.push('/profile');
+  }
   return <View style={styles.screen}>
     <AppHeader dashboard title="" onProfile={() => router.push('/profile')} />
-    <Page scroll scrollRef={scrollRef} safeAreaEdges={['left','right','bottom']} style={styles.content}>
+    <View style={styles.pageWrap}>
+    <Page scroll scrollRef={scrollRef} safeAreaEdges={principal ? ['left','right'] : ['left','right','bottom']} style={styles.content}>
+      {principal && activeTab === 'classes' ? <PrincipalTimetable dateLabel={formatLiveDate(liveDate)} classes={data?.classes ?? []}
+        summaries={data?.dailySummaries ?? []} onOpenClass={(classId, hour) => router.push({
+          pathname: '/class-attendance' as any, params: {classId, date: today, hour: String(hour)},
+        })} /> : <>
       <LinearGradient colors={['#064D9D','#0879D8','#079EF0']} start={{x: 0, y: 0.5}} end={{x: 1, y: 0.5}} style={styles.banner}>
         <View style={styles.bannerLabel}><MaterialCommunityIcons name="school-outline" size={20} color={colors.white} />
           <Text style={styles.bannerLabelText}>ACADEMIC EXCELLENCE</Text></View>
@@ -178,10 +190,36 @@ export default function AttendanceDashboard() {
           </View>
         </> : null}
       </> : null}
+      </>}
     </Page>
+    </View>
+    {principal ? <PrincipalBottomNavigation activeTab={activeTab} onSelect={selectTab} /> : null}
     {data && principal ? <ApprovalSheet account={account} departments={data.departments}
       onClose={() => setAccount(null)} onApproved={() => {setAccount(null); setNotice('Account access saved.'); void load();}} /> : null}
   </View>;
+}
+
+function PrincipalBottomNavigation({activeTab, onSelect}: {
+  activeTab: 'home' | 'classes' | 'profile';
+  onSelect: (tab: 'home' | 'classes' | 'profile') => void;
+}) {
+  const items = [
+    {id: 'home' as const, label: 'Home', icon: 'home-outline' as const},
+    {id: 'classes' as const, label: 'Classes', icon: 'account-group-outline' as const},
+    {id: 'profile' as const, label: 'Profile', icon: 'account-outline' as const},
+  ];
+  return <SafeAreaView edges={['bottom']} style={styles.bottomSafeArea}>
+    <View style={styles.bottomNavigation}>
+      {items.map((item) => {
+        const selected = activeTab === item.id;
+        return <Pressable key={item.id} accessibilityRole="button"
+          accessibilityState={{selected}} onPress={() => onSelect(item.id)} style={styles.bottomTab}>
+          <MaterialCommunityIcons name={item.icon} size={21} color={selected ? colors.green : colors.muted} />
+          <Text style={[styles.bottomTabLabel, selected && styles.bottomTabLabelSelected]}>{item.label}</Text>
+        </Pressable>;
+      })}
+    </View>
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   banner: {padding: 20, borderRadius: 22, marginTop: 8, gap: 12},
@@ -213,4 +251,10 @@ const styles = StyleSheet.create({
   submittedRecords: {minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, backgroundColor: '#EAF6FF'},
   submittedRecordsLabel: {fontSize: 13, fontWeight: '600', color: colors.muted},
   submittedRecordsValue: {fontSize: 18, fontWeight: '800', color: colors.green},
+  pageWrap: {flex: 1},
+  bottomSafeArea: {backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: '#EAECF0'},
+  bottomNavigation: {minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 20},
+  bottomTab: {minWidth: 72, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 3},
+  bottomTabLabel: {fontSize: 10, lineHeight: 14, color: colors.muted},
+  bottomTabLabelSelected: {color: colors.green, fontWeight: '700'},
 });

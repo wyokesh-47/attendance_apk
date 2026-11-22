@@ -14,6 +14,14 @@ npm run start:lan
 Keep the phone and PC on the same Wi-Fi. Scan the terminal QR code with Expo Go.
 Restart with `npm run start:lan -- --clear` after changing environment settings.
 
+## Start the website
+
+```powershell
+npm run start:web
+```
+
+Open `http://localhost:8081` after the Expo web server finishes starting.
+
 ## Environment
 
 The ignored local `.env` needs `EXPO_PUBLIC_SUPABASE_URL` and

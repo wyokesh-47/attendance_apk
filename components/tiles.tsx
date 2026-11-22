@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from './icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppCard, colors, statusColors, statusLabels } from '@/components/ui';
