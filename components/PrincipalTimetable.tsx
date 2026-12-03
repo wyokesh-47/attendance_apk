@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {DEPARTMENTS, HOUR_SCHEDULES, HOURS, STUDY_YEARS} from '@/data/demoData';
 import {getPrincipalTimetable} from '@/data/principalTimetable';
+import {getPrincipalAttendanceSummary} from '@/data/principalAttendanceSummary';
 import {colors} from '@/components/ui';
 import type {CloudClass, CloudSummary} from '@/types/management';
 
@@ -10,6 +11,7 @@ type Props = {
   dateLabel: string;
   classes: CloudClass[];
   summaries: CloudSummary[];
+  enrollmentCounts: Record<string, number>;
   onOpenClass: (classId: string, hour: number) => void;
 };
 
@@ -18,9 +20,13 @@ const HOUR_WIDTH = 148;
 const DEPARTMENT_WIDTH = 98;
 const YEAR_WIDTH = 44;
 const SUMMARY_WIDTH = 82;
+const ATTENDANCE_STATUS_WIDTH = 40;
+const ATTENDANCE_DEPARTMENT_WIDTH = 96;
+const ATTENDANCE_YEAR_WIDTH = 44;
 
-export function PrincipalTimetable({dateLabel, classes, summaries, onOpenClass}: Props) {
+export function PrincipalTimetable({dateLabel, classes, summaries, enrollmentCounts, onOpenClass}: Props) {
   const [dayOrder, setDayOrder] = useState(1);
+  const attendanceSummary = getPrincipalAttendanceSummary(classes, summaries, enrollmentCounts);
   const rows = DEPARTMENTS.flatMap((department) =>
     STUDY_YEARS.map((_, index) => {
       const year = index + 1;
@@ -159,6 +165,102 @@ export function PrincipalTimetable({dateLabel, classes, summaries, onOpenClass}:
       </View>
     </ScrollView>
     <Text style={styles.note}>Only BCA Second Year attendance is connected to live records. Other rows show sample timetable and staff information.</Text>
+
+    <View style={styles.attendanceSection}>
+      <View style={styles.studentCountCard}>
+        <Text style={styles.studentCountTitle}>TOTAL COUNT OF STUDENTS</Text>
+        <Text style={styles.studentCountValue}>{attendanceSummary.totalStudents}</Text>
+      </View>
+      <View style={styles.attendanceLegend}>
+        <Text style={styles.attendanceLegendText}>P - Present</Text>
+        <Text style={styles.attendanceLegendText}>A - Absent</Text>
+        <Text style={styles.attendanceLegendText}>IL - Informed leave</Text>
+        <Text style={styles.attendanceLegendText}>OD - On-duty</Text>
+      </View>
+      <Text style={styles.scrollHint}>Swipe sideways to view each hour and the totals</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator>
+        <View style={styles.attendanceTable}>
+          <View style={styles.attendanceHeader}>
+            <View style={[styles.attendanceDepartmentCell, styles.attendanceHeaderCell]}>
+              <Text style={styles.headerTitle}>Department</Text>
+            </View>
+            <View style={[styles.attendanceYearCell, styles.attendanceHeaderCell]}>
+              <Text style={styles.headerTitle}>Year</Text>
+            </View>
+            {[1, 2, 3, 4, 5].map((hour) =>
+              <View key={hour} style={styles.attendanceHourGroup}>
+                <Text style={styles.attendanceHourTitle}>Hour {hour}</Text>
+                <View style={styles.attendanceStatusHeader}>
+                  {['P', 'A', 'IL', 'OD'].map((status) =>
+                    <Text key={status} style={styles.attendanceStatusLabel}>{status}</Text>,
+                  )}
+                </View>
+              </View>,
+            )}
+            <View style={styles.attendanceHourGroup}>
+              <Text style={styles.attendanceHourTitle}>Total</Text>
+              <View style={styles.attendanceStatusHeader}>
+                {['P', 'A', 'IL', 'OD'].map((status) =>
+                  <Text key={status} style={styles.attendanceStatusLabel}>{status}</Text>,
+                )}
+              </View>
+            </View>
+          </View>
+
+          {DEPARTMENTS.map((department) => {
+            const departmentRows = attendanceSummary.rows.filter((row) => row.department.code === department.code);
+            return <View key={department.code} style={styles.attendanceDepartmentGroup}>
+              <View style={styles.attendanceDepartmentNameCell}>
+                <Text style={styles.departmentName}>{department.name}</Text>
+              </View>
+              <View>
+                {departmentRows.map((row) =>
+                  <View key={`${department.code}-${row.year}`} style={styles.attendanceRow}>
+                    <View style={styles.attendanceYearNameCell}>
+                      <Text style={styles.yearName}>{['I', 'II', 'III'][row.year - 1]}</Text>
+                    </View>
+                    {row.hours.map((hourCounts, index) =>
+                      <View key={`${row.year}-${index}`} style={styles.attendanceHourCell}>
+                        {[hourCounts.present, hourCounts.absent, hourCounts.informed_leave, hourCounts.od].map((value, statusIndex) =>
+                          <Text key={statusIndex} style={styles.attendanceValue}>{value}</Text>,
+                        )}
+                      </View>,
+                    )}
+                    <View style={[styles.attendanceHourCell, styles.attendanceTotalCell]}>
+                      {[row.total.present, row.total.absent, row.total.informed_leave, row.total.od].map((value, index) =>
+                        <Text key={index} style={[styles.attendanceValue, styles.attendanceTotalValue]}>{value}</Text>,
+                      )}
+                    </View>
+                  </View>,
+                )}
+              </View>
+            </View>;
+          })}
+          <View style={[styles.attendanceRow, styles.attendanceGrandTotalRow]}>
+            <View style={styles.attendanceDepartmentNameCell}>
+              <Text style={styles.departmentName}>Total</Text>
+            </View>
+            <View style={styles.attendanceYearNameCell} />
+            {[1, 2, 3, 4, 5].map((hour) =>
+              <View key={hour} style={styles.attendanceHourCell}>
+                {(['present', 'absent', 'informed_leave', 'od'] as const).map((status) =>
+                  <Text key={status} style={[styles.attendanceValue, styles.attendanceTotalValue]}>
+                    {attendanceSummary.rows.reduce((sum, row) => sum + row.hours[hour - 1][status], 0)}
+                  </Text>,
+                )}
+              </View>,
+            )}
+            <View style={[styles.attendanceHourCell, styles.attendanceTotalCell]}>
+              {[attendanceSummary.total.present, attendanceSummary.total.absent,
+                attendanceSummary.total.informed_leave, attendanceSummary.total.od].map((value, index) =>
+                <Text key={index} style={[styles.attendanceValue, styles.attendanceTotalValue]}>{value}</Text>,
+              )}
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+      <Text style={styles.note}>Counts update with live attendance, including marks in sessions that have not yet been submitted.</Text>
+    </View>
   </View>;
 }
 
@@ -238,5 +340,29 @@ const styles = StyleSheet.create({
   summarySubmittedText: {color: '#16834A'},
   summaryPendingText: {color: '#C93636'},
   summaryFooter: {borderBottomWidth: 0, backgroundColor: '#F8FAFC'},
+  attendanceSection: {gap: 10, marginTop: 6},
+  studentCountCard: {alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 13, borderRadius: 13, backgroundColor: '#EAF6FF'},
+  studentCountTitle: {fontSize: 13, fontWeight: '800', color: colors.ink},
+  studentCountValue: {fontSize: 22, lineHeight: 28, fontWeight: '800', color: colors.green},
+  attendanceLegend: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 14, rowGap: 5},
+  attendanceLegendText: {fontSize: 11, fontWeight: '600', color: colors.muted},
+  attendanceTable: {borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#DDE4EB'},
+  attendanceHeader: {flexDirection: 'row', minHeight: 54, backgroundColor: '#EAF3FA'},
+  attendanceHeaderCell: {justifyContent: 'center', alignItems: 'center', borderRightWidth: 1, borderRightColor: '#DDE4EB'},
+  attendanceDepartmentCell: {width: ATTENDANCE_DEPARTMENT_WIDTH, paddingHorizontal: 5},
+  attendanceYearCell: {width: ATTENDANCE_YEAR_WIDTH},
+  attendanceHourGroup: {width: ATTENDANCE_STATUS_WIDTH * 4, justifyContent: 'center', borderRightWidth: 1, borderRightColor: '#DDE4EB'},
+  attendanceHourTitle: {height: 25, textAlign: 'center', textAlignVertical: 'center', fontSize: 10, fontWeight: '800', color: colors.ink},
+  attendanceStatusHeader: {height: 28, flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#DDE4EB'},
+  attendanceStatusLabel: {width: ATTENDANCE_STATUS_WIDTH, textAlign: 'center', textAlignVertical: 'center', fontSize: 10, fontWeight: '800', color: colors.muted},
+  attendanceDepartmentGroup: {flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#DDE4EB'},
+  attendanceDepartmentNameCell: {width: ATTENDANCE_DEPARTMENT_WIDTH, minHeight: 42, justifyContent: 'center', paddingHorizontal: 7, backgroundColor: '#F8FAFC', borderRightWidth: 1, borderRightColor: '#DDE4EB'},
+  attendanceYearNameCell: {width: ATTENDANCE_YEAR_WIDTH, minHeight: 42, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F8FAFC', borderRightWidth: 1, borderRightColor: '#DDE4EB'},
+  attendanceRow: {flexDirection: 'row', minHeight: 42, borderBottomWidth: 1, borderBottomColor: '#DDE4EB'},
+  attendanceHourCell: {width: ATTENDANCE_STATUS_WIDTH * 4, minHeight: 42, flexDirection: 'row', alignItems: 'center', borderRightWidth: 1, borderRightColor: '#DDE4EB'},
+  attendanceValue: {width: ATTENDANCE_STATUS_WIDTH, textAlign: 'center', fontSize: 10, color: colors.ink},
+  attendanceTotalCell: {backgroundColor: '#F1F7FB'},
+  attendanceTotalValue: {fontWeight: '800', color: colors.green},
+  attendanceGrandTotalRow: {borderTopWidth: 1, borderTopColor: '#AAB8C5', borderBottomWidth: 0, backgroundColor: '#EAF3FA'},
   note: {fontSize: 10, lineHeight: 15, color: colors.muted},
 });

@@ -97,7 +97,7 @@ export default function AttendanceDashboard() {
     <View style={styles.pageWrap}>
     <Page scroll scrollRef={scrollRef} safeAreaEdges={principal ? ['left','right'] : ['left','right','bottom']} style={styles.content}>
       {principal && activeTab === 'classes' ? <PrincipalTimetable dateLabel={formatLiveDate(liveDate)} classes={data?.classes ?? []}
-        summaries={data?.dailySummaries ?? []} onOpenClass={(classId, hour) => router.push({
+        summaries={data?.dailySummaries ?? []} enrollmentCounts={data?.enrollmentCounts ?? {}} onOpenClass={(classId, hour) => router.push({
           pathname: '/class-attendance' as any, params: {classId, date: today, hour: String(hour)},
         })} /> : <>
       <LinearGradient colors={['#064D9D','#0879D8','#079EF0']} start={{x: 0, y: 0.5}} end={{x: 1, y: 0.5}} style={styles.banner}>
