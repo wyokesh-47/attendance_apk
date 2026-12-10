@@ -33,7 +33,6 @@ export type AttendanceChange = {id: string; record_id: string; old_status: Atten
 export type DashboardData = {
   departments: CloudDepartment[]; classes: CloudClass[]; summaries: CloudSummary[]; dailySummaries: CloudSummary[];
   enrollmentCounts: Record<string, number>; accounts: ManagedAccount[];
-  assignmentClasses: CloudClass[];
   accountsError?: string;
 };
 export type ClassAttendanceData = {

@@ -53,7 +53,7 @@ export function ApprovalSheet({account, departments, onClose, onApproved}: {
               onPress={() => setTarget(item.id)} />)}</View>
             {!options.length ? <Text style={styles.note}>No matching departments.</Text> : null}
             <Text style={styles.note}>The HOD can view and correct attendance only in the assigned department.</Text>
-          </> : <Text style={styles.note}>Staff approval automatically enables the existing BCA Second Year · Section A shared attendance class.</Text>}
+          </> : <Text style={styles.note}>Once approved, Staff can mark attendance in all shared classes. Principal approval is still required for this account.</Text>}
           {error ? <ErrorMessage>{error}</ErrorMessage> : null}
           <PrimaryButton label={pending ? `Approve as ${role === 'hod' ? 'HOD' : 'Staff'}` : 'Save access assignment'} onPress={() => void approve()} disabled={(role === 'hod' && !target) || busy} loading={busy} />
           <SelectionChip label="Cancel" selected={false} onPress={onClose} disabled={busy} />

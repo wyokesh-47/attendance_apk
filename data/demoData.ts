@@ -163,29 +163,6 @@ export const ATTENDANCE_STATUSES = [
   { value: 'informed_leave', label: 'Informed Leave' },
 ] as const;
 
-const bcaSecondYearStudents: DemoStudent[] = Array.from(
-  {length: 55},
-  (_, index) => {
-    const number = String(index + 1).padStart(3, '0');
-    return {
-      registerNumber: `DEMO-BCA2-${number}`,
-      name: `Demo Student ${number}`,
-    };
-  },
-);
-
-const firstNames = [
-  'Aven', 'Mira', 'Kian', 'Liora', 'Riven', 'Sena', 'Niko', 'Tavi',
-  'Elara', 'Zev', 'Anya', 'Orin', 'Veda', 'Remi', 'Ilan', 'Noor',
-  'Arin', 'Cleo', 'Eren', 'Faye', 'Juno', 'Kavi', 'Lumi', 'Milan',
-];
-
-const lastNames = [
-  'Vale', 'Rowan', 'Sol', 'Marlow', 'Aster', 'Reed', 'Wren', 'Briar',
-  'Ellis', 'Lake', 'Sage', 'Arden', 'Voss', 'Quill', 'North', 'Raine',
-  'Linden', 'Skye', 'Hollis', 'Moss', 'Perrin', 'Sterling', 'West',
-];
-
 export function getClassroom(code: string, year: number): Classroom | undefined {
   const department = DEPARTMENTS.find((item) => item.code === code);
   if (!department || !Number.isInteger(year) || year < 1 || year > 3) {
@@ -200,31 +177,6 @@ export function getClassroomLabel(classroom: Classroom): string {
 
 export function getStorageKey(classroom: Classroom): string {
   return `${classroom.department.code}_${classroom.year}`;
-}
-
-export function getStudents(classroom: Classroom): DemoStudent[] {
-  if (classroom.department.code === 'BCA' && classroom.year === 2) {
-    return bcaSecondYearStudents;
-  }
-
-  const departmentIndex = DEPARTMENTS.findIndex(
-    (department) => department.code === classroom.department.code,
-  );
-  const count = 45 + ((departmentIndex * 4 + classroom.year * 7) % 21);
-  const seed = departmentIndex * 11 + classroom.year * 17;
-
-  return Array.from({ length: count }, (_, index) => {
-    const number = index + 1;
-    const first = firstNames[(index + seed) % firstNames.length];
-    const last =
-      lastNames[(index * 7 + seed * 3 + classroom.year) % lastNames.length];
-    const serial = String(number).padStart(3, '0');
-    return {
-      name: `Demo ${first} ${last}`,
-      registerNumber: `DEMO-26-${classroom.department.code}-${classroom.year}-${serial}`,
-      rollNumber: `${classroom.department.abbreviation}-${classroom.year}-${serial}`,
-    };
-  });
 }
 
 export function searchStudents(students: DemoStudent[], query: string): DemoStudent[] {

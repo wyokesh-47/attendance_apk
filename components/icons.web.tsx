@@ -1,60 +1,73 @@
-import Feather from '@expo/vector-icons/Feather';
-import type {ComponentProps} from 'react';
+import {Text, type TextProps} from 'react-native';
 
 const iconMap = {
-  'account-group': 'users',
-  'account-group-outline': 'users',
-  'account-outline': 'user',
-  alert: 'alert-circle',
-  'arrow-left': 'arrow-left',
-  'arrow-right': 'arrow-right',
-  'arrow-right-circle': 'arrow-right-circle',
-  calculator: 'grid',
-  'calendar-check-outline': 'check-circle',
-  'calendar-month-outline': 'calendar',
-  cancel: 'x-circle',
-  'certificate-outline': 'award',
-  'chart-bar': 'bar-chart-2',
-  check: 'check',
-  'check-circle': 'check-circle',
-  'check-circle-outline': 'check-circle',
-  'chevron-right': 'chevron-right',
-  'clipboard-check-outline': 'check-square',
-  'clock-alert-outline': 'alert-circle',
-  'clock-fast': 'clock',
-  'clock-outline': 'clock',
-  close: 'x',
-  'close-circle': 'x-circle',
-  'close-circle-outline': 'x-circle',
-  'cloud-check-outline': 'cloud',
-  'code-tags': 'code',
-  'coffee-outline': 'coffee',
-  'database-outline': 'database',
-  'dots-vertical': 'more-vertical',
-  'email-outline': 'mail',
-  'eye-off-outline': 'eye-off',
-  'eye-outline': 'eye',
-  'flask-outline': 'activity',
-  'gesture-tap': 'mouse-pointer',
-  home: 'home',
-  'home-outline': 'home',
-  'information-outline': 'info',
-  laptop: 'monitor',
-  'lock-outline': 'lock',
-  magnify: 'search',
-  memory: 'cpu',
-  'playlist-check': 'check-square',
-  'receipt-text-outline': 'file-text',
-  'record-circle-outline': 'disc',
-  'school-outline': 'book-open',
-  'shield-outline': 'shield',
-} as const satisfies Record<string, keyof typeof Feather.glyphMap>;
+  'account-group': '♟',
+  'account-group-outline': '♟',
+  'account-outline': '♙',
+  alert: '!',
+  'arrow-left': '←',
+  'arrow-right': '→',
+  'arrow-right-circle': '→',
+  calculator: '▦',
+  'calendar-check-outline': '▣',
+  'calendar-month-outline': '▦',
+  cancel: '×',
+  'certificate-outline': '★',
+  'chart-bar': '▥',
+  check: '✓',
+  'check-circle': '✓',
+  'check-circle-outline': '✓',
+  'chevron-right': '›',
+  'clipboard-check-outline': '✓',
+  'clock-alert-outline': '◷',
+  'clock-fast': '◷',
+  'clock-outline': '◷',
+  close: '×',
+  'close-circle': '×',
+  'close-circle-outline': '×',
+  'cloud-check-outline': '☁',
+  'code-tags': '‹›',
+  'coffee-outline': '♨',
+  'database-outline': '▤',
+  'dots-vertical': '⋮',
+  'email-outline': '✉',
+  'eye-off-outline': '⊘',
+  'eye-outline': '◉',
+  'flask-outline': '⚗',
+  'gesture-tap': '☝',
+  home: '⌂',
+  'home-outline': '⌂',
+  'information-outline': 'i',
+  laptop: '▣',
+  'lock-outline': '▣',
+  magnify: '⌕',
+  memory: '▦',
+  'playlist-check': '☷',
+  'receipt-text-outline': '▤',
+  'record-circle-outline': '⦿',
+  'school-outline': '⌂',
+  'shield-outline': '⬡',
+} as const;
 
 type IconName = keyof typeof iconMap;
-type IconProps = Omit<ComponentProps<typeof Feather>, 'name'> & {name: IconName};
+type IconProps = Omit<TextProps, 'children'> & {
+  name: IconName;
+  size?: number;
+  color?: string;
+};
 
-function WebIcon({name, ...props}: IconProps) {
-  return <Feather {...props} name={iconMap[name]} />;
+function WebIcon({name, size = 20, color, style, ...props}: IconProps) {
+  return (
+    <Text
+      {...props}
+      style={[
+        {fontSize: size, lineHeight: size + 4, color, textAlign: 'center', includeFontPadding: false},
+        style,
+      ]}
+    >
+      {iconMap[name]}
+    </Text>
+  );
 }
 
 export const MaterialCommunityIcons = Object.assign(WebIcon, {glyphMap: iconMap});

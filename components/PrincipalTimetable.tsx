@@ -32,11 +32,9 @@ export function PrincipalTimetable({dateLabel, classes, summaries, enrollmentCou
       const year = index + 1;
       const bcaSecondYear = department.code === 'BCA' && year === 2;
       const periods = getPrincipalTimetable(bcaSecondYear ? 'BCA' : `${department.code}_DEMO`, dayOrder);
-      const classroom = bcaSecondYear
-        ? classes.find((item) => item.departments.code === 'BCA' &&
-          item.study_year === 2 && item.section === 'A')
-        : undefined;
-      return {department, year, bcaSecondYear, periods, classroom};
+      const classroom = classes.find((item) => item.departments.code === department.code &&
+        item.study_year === year && item.section === 'A');
+      return {department, year, periods, classroom};
     }),
   );
 
@@ -105,18 +103,18 @@ export function PrincipalTimetable({dateLabel, classes, summaries, enrollmentCou
             <Text style={styles.departmentName}>{department.name}</Text>
           </View>
           <View style={styles.departmentYearRows}>
-            {rows.filter((row) => row.department.code === department.code).map(({year, bcaSecondYear, periods, classroom}) =>
+            {rows.filter((row) => row.department.code === department.code).map(({year, periods, classroom}) =>
               <View key={`${department.code}-${year}`} style={styles.tableRow}>
-                <View style={[styles.yearCell, bcaSecondYear && styles.focusYearCell]}>
+                <View style={[styles.yearCell, classroom && styles.focusYearCell]}>
                   <Text style={styles.yearName}>{['I', 'II', 'III'][year - 1]}</Text>
-                  {bcaSecondYear
+                  {classroom
                     ? <Text style={styles.actualBadge}>LIVE</Text>
                     : <Text style={styles.demoBadge}>DEMO</Text>}
                 </View>
                 {periods.map((period, index) => {
                   const hour = index + 1;
-                  const submitted = bcaSecondYear && Boolean(classroom) && summaries.some((summary) =>
-                    summary.class_id === classroom?.id && summary.hour === hour && summary.status === 'submitted');
+                  const submitted = classroom ? summaries.some((summary) =>
+                    summary.class_id === classroom.id && summary.hour === hour && summary.status === 'submitted') : false;
                   const backgroundColor = submitted ? '#16834A' : '#C93636';
                   const cell = <View style={[styles.periodCell, {backgroundColor}]}>
                     <View style={styles.periodHeading}>
@@ -126,11 +124,11 @@ export function PrincipalTimetable({dateLabel, classes, summaries, enrollmentCou
                     <Text numberOfLines={3} style={styles.subject}>{period.subject}</Text>
                     <Text numberOfLines={1} style={styles.subjectCode}>{period.subjectCode}</Text>
                     <Text numberOfLines={2} style={styles.staff}>{period.staff}</Text>
-                    <Text style={styles.statusText}>{bcaSecondYear
-                      ? classroom ? submitted ? 'Submitted' : 'Not submitted' : 'Class unavailable'
+                    <Text style={styles.statusText}>{classroom
+                      ? submitted ? 'Submitted' : 'Not submitted'
                       : 'Demo detail'}</Text>
                   </View>;
-                  return bcaSecondYear && classroom
+                  return classroom
                     ? <Pressable key={hour} accessibilityRole="button"
                       accessibilityLabel={`${department.name} ${STUDY_YEARS[year - 1]}, ${period.subject}, ${submitted ? 'attendance submitted' : 'not submitted'}`}
                       onPress={() => onOpenClass(classroom.id, hour)} style={styles.periodCellWrap}>{cell}</Pressable>
@@ -138,7 +136,7 @@ export function PrincipalTimetable({dateLabel, classes, summaries, enrollmentCou
                 })}
                 {(() => {
                   let rowSubmitted = 0;
-                  if (bcaSecondYear && classroom) {
+                  if (classroom) {
                     rowSubmitted = HOURS.filter((_, index) => summaries.some((summary) =>
                       summary.class_id === classroom.id &&
                       summary.hour === index + 1 &&
@@ -164,7 +162,7 @@ export function PrincipalTimetable({dateLabel, classes, summaries, enrollmentCou
         </View>)}
       </View>
     </ScrollView>
-    <Text style={styles.note}>Only BCA Second Year attendance is connected to live records. Other rows show sample timetable and staff information.</Text>
+    <Text style={styles.note}>Attendance status and student counts are live for shared classes. Timetable subjects and staff details are sample data except for BCA Second Year.</Text>
 
     <View style={styles.attendanceSection}>
       <View style={styles.studentCountCard}>

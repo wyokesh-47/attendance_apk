@@ -6,6 +6,7 @@ import {AppCard, AppHeader, AppTextInput, ErrorMessage, FieldLabel, Page, Primar
 import {AttendanceTotals, DateHourControls, SelectionChip} from '@/components/ManagementControls';
 import {AttendanceReviewSheet} from '@/components/AttendanceReviewSheet';
 import {useAuth} from '@/providers/AuthProvider';
+import {backOrReplace} from '@/navigation/back';
 import {collegeToday, getClassAttendance, openAttendanceSession, saveAttendanceChange, submitAttendanceSession} from '@/services/managementRepository';
 import {rpc} from '@/services/cloud';
 import type {AttendanceStatus} from '@/types/attendance';
@@ -123,7 +124,7 @@ export default function ClassAttendanceScreen() {
   const recordNames = new Map(data?.students.filter((item) => item.record).map((item) => [item.record!.id, item.students.name]));
   const serialNumbers = new Map((data?.students ?? []).map((student, index) => [student.id, index + 1]));
   return <View style={styles.screen}>
-    <AppHeader title="Class attendance" onBack={() => router.back()} onProfile={() => router.push('/profile')} />
+    <AppHeader title="Class attendance" onBack={() => backOrReplace('/management')} onProfile={() => router.push('/profile')} />
     <Page scroll safeAreaEdges={['left','right','bottom']} style={styles.content}>
       <AppCard><DateHourControls date={selection.date} hour={selection.hour} disabled={busy}
         onChange={(date, hour) => {setSelection({date, hour}); setNotice(''); setFilter('all'); setEditor(null);}} /></AppCard>

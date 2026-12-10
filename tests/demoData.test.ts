@@ -1,102 +1,36 @@
 import {describe, expect, it} from '@jest/globals';
 
 import {
-  DEPARTMENTS,
   HOURS,
   HOUR_SCHEDULES,
-  STUDY_YEARS,
   formatLiveDate,
   formatLiveTime,
   getCurrentActivePeriod,
-  getClassroom,
   getHourTimingStatus,
-  getStudents,
   searchStudents,
 } from '@/data/demoData';
-import {getVisibleStudyYears, isStaffBcaDemo} from '@/navigation/routeParams';
+import {getVisibleStudyYears} from '@/navigation/routeParams';
 
-describe('Staff BCA demo navigation', () => {
-  it('keeps all three year choices and identifies the direct BCA Staff class route', () => {
-    expect(isStaffBcaDemo('BCA', 'staff')).toBe(true);
+describe('year navigation', () => {
+  it('keeps all three year choices when only a subset has a shared class assignment', () => {
     expect(getVisibleStudyYears([2])).toEqual([1, 2, 3]);
-  });
-
-  it('preserves the direct-class routing restriction to BCA Staff only', () => {
-    expect(isStaffBcaDemo('BBA', 'staff')).toBe(false);
-    expect(isStaffBcaDemo('BCA', 'principal')).toBe(false);
   });
 });
 
-describe('class rosters', () => {
-  it('keeps generated records for classes other than BCA Second Year', () => {
-    expect(DEPARTMENTS).toHaveLength(7);
-    expect(STUDY_YEARS).toHaveLength(3);
-    expect(HOURS).toHaveLength(5);
-
-    const classCounts = new Set<number>();
-    for (const department of DEPARTMENTS) {
-      for (const year of [1, 2, 3]) {
-        if (department.code === 'BCA' && year === 2) continue;
-        const classroom = getClassroom(department.code, year);
-        expect(classroom).toBeDefined();
-        const students = getStudents(classroom!);
-        classCounts.add(students.length);
-        expect(students.length).toBeGreaterThanOrEqual(45);
-        expect(students.length).toBeLessThanOrEqual(65);
-        expect(new Set(students.map((student) => student.registerNumber)).size)
-          .toBe(students.length);
-        expect(students.every((student) => student.name.startsWith('Demo ')))
-          .toBe(true);
-        expect(students.every((student) => student.registerNumber.includes('DEMO')))
-          .toBe(true);
-      }
-    }
-    expect(classCounts.size).toBeGreaterThan(1);
-  });
-
-  it('returns 55 anonymized BCA Second Year demo students without duplicates', () => {
-    const students = getStudents(getClassroom('BCA', 2)!);
-    const registerNumbers = students.map((student) => student.registerNumber);
-
-    expect(students).toHaveLength(55);
-    expect(new Set(registerNumbers).size).toBe(55);
-    expect(registerNumbers).toEqual(
-      Array.from({length: 55}, (_, index) =>
-        `DEMO-BCA2-${String(index + 1).padStart(3, '0')}`,
-      ),
-    );
-    expect(students[0]).toEqual({
-      registerNumber: 'DEMO-BCA2-001',
-      name: 'Demo Student 001',
-    });
-    expect(students[54]).toEqual({
-      registerNumber: 'DEMO-BCA2-055',
-      name: 'Demo Student 055',
-    });
-  });
-
-  it('searches student names, register numbers and roll numbers', () => {
-    const students = getStudents(getClassroom('BCA', 1)!);
-    const student = students[0]!;
+describe('shared roster search', () => {
+  it('searches names, register numbers and roll numbers without bundling roster data', () => {
+    const students = [{name: 'Example Student', registerNumber: 'TEST001', rollNumber: '01'}];
+    const student = students[0];
     expect(searchStudents(students, student.name)).toContainEqual(student);
     expect(searchStudents(students, student.registerNumber.toLowerCase()))
       .toContainEqual(student);
-    if (!student.rollNumber) throw new Error('Generated students need a roll number.');
     expect(searchStudents(students, student.rollNumber)).toContainEqual(student);
     expect(searchStudents(students, '   ')).toEqual(students);
     expect(searchStudents(students, 'not-a-student')).toEqual([]);
   });
+});
 
-  it('searches anonymized BCA Second Year register numbers and names', () => {
-    const students = getStudents(getClassroom('BCA', 2)!);
-    expect(searchStudents(students, 'DEMO-BCA2-042')).toContainEqual(
-      students[41],
-    );
-    expect(searchStudents(students, 'demo student 042')).toContainEqual(
-      students[41],
-    );
-  });
-
+describe('attendance schedule', () => {
   it('provides exact timings for all five periods', () => {
     expect(HOUR_SCHEDULES['Hour 1'].time).toBe('9:00 AM – 9:50 AM');
     expect(HOUR_SCHEDULES['Hour 2'].time).toBe('9:50 AM – 10:40 AM');

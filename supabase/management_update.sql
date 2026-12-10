@@ -94,8 +94,8 @@ begin
   end if;
   if p_user is null or p_user = auth.uid() then raise exception 'Cannot approve this account'; end if;
   if p_role is null or p_role not in ('staff', 'hod') then raise exception 'Choose Staff or HOD'; end if;
-  if p_role = 'staff' and (p_class is null or p_department is not null) then
-    raise exception 'Assign one class to Staff';
+  if p_role = 'staff' and (p_class is not null or p_department is not null) then
+    raise exception 'Staff access is automatic for all shared classes';
   end if;
   if p_role = 'hod' and (p_department is null or p_class is not null) then
     raise exception 'Assign one department to HOD';
@@ -107,7 +107,9 @@ begin
   end if;
 
   perform attendance_private.manage_account(p_user, p_role, 'approved');
-  perform attendance_private.assign_access(p_user, p_class, p_department, true);
+  if p_role = 'hod' then
+    perform attendance_private.assign_access(p_user, null, p_department, true);
+  end if;
 end;
 $$;
 

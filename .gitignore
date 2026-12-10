@@ -34,5 +34,5 @@ expo-env.d.ts
 /supabase/*
 !/supabase/bootstrap_principal.sql
 !/supabase/management_update.sql
-!/supabase/seed_bca_second_year.sql
+!/supabase/staff_all_class_access_update.sql
 !/supabase/README.md

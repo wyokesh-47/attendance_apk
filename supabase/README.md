@@ -1,10 +1,10 @@
 
-# Supabase setup for BCA Year 2 attendance
+# Supabase setup for student rosters and attendance
 
-The demo seed creates 55 synthetic students. Replace them with an approved
-roster before using this setup for live attendance. The app supports shared Staff
-attendance and Principal class review. Staff class access is granted
-automatically by the dedicated migration below, without a class picker.
+Student names and register numbers are sensitive roster data. Keep roster imports
+in the authorized Supabase project and out of application source, repository SQL,
+and public build assets. Staff and Principal attendance use the shared Supabase
+classes.
 
 1. If this project has not been initialized, review and run the supplied
    `schema.sql` once as `postgres`. Do not rerun this initial schema on an
@@ -16,21 +16,21 @@ automatically by the dedicated migration below, without a class picker.
    approved Principal already exists.
 3. Run [`management_update.sql`](./management_update.sql) as `postgres`. It
    adds the account-list and account-approval RPCs used by the app.
-4. Review the date assumptions at the top of
-   [`seed_bca_second_year.sql`](./seed_bca_second_year.sql), then run it as
-   `postgres`. It inserts/updates only the BCA Year 2 Section A roster and
-   enrollments; it does not delete unrelated students or enrollments.
-5. The connected project has this migration applied and verified. For another
-   project, review and approve the scope before running
-   [`staff_bca_default_access_update.sql`](./staff_bca_default_access_update.sql)
-   as `postgres`. It grants existing approved Staff and future Staff approvals
-   access to B.C.A · Year 2 · A without changing HOD assignments or RLS policies.
-6. Sign in as Principal and approve a Staff account without choosing a class.
-   The existing class access is granted automatically.
-7. Sign in to that Staff account and open **B.C.A → Year 2 → Section A**.
-   Staff uses the original hour/student marking screen; marks are saved to the
-   shared cloud session. Principal can review the same date/hour and see the
-   submitted Staff identity and attendance details.
+4. Import the authorized student roster directly into the protected Supabase
+   project using the institution's approved private import process. Verify active
+   enrollments and class membership there; do not commit the workbook or a
+   student-list seed file to this repository.
+5. Review and apply [`staff_all_class_access_update.sql`](./staff_all_class_access_update.sql)
+   as `postgres`. It gives all approved Staff access to every shared class and
+   keeps HOD access scoped to assigned departments. Principal approval is still
+   required for Staff accounts; no per-class assignment is required.
+6. Sign in as Principal and approve pending Staff accounts as Staff without
+   selecting a class. Existing approved Staff receive all-class access as soon
+   as the migration is applied.
+7. Sign in to an approved Staff account and open any shared class. Marks are
+   saved to the cloud session; Principal can review the same date/hour and see
+   the submitted Staff identity and attendance details. Student names are not
+   shown when no shared backend class is available.
 
 The Principal dashboard also offers **Reject account** for pending Staff or HOD
 accounts. It marks the account rejected and deactivates its access. The connected
@@ -39,6 +39,4 @@ project has the
 migration applied and verified; review and approve it before applying to another
 live database.
 
-The seed does not alter another academic year's `is_current` flag. The app
-offers Principal assignments for classes whose academic dates include the
-selected attendance date.
+The app lists classes whose academic dates include the selected attendance date.

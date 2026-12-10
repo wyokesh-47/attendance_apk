@@ -44,13 +44,12 @@ export async function getDashboard(date: string, hour: number, principal: boolea
       return [];
     }) : Promise.resolve([]),
   ]);
-  const assignmentClasses = principal ? classes : [];
   const enrollmentCounts: Record<string, number> = {};
   for (const item of enrollments) enrollmentCounts[item.class_id] = (enrollmentCounts[item.class_id] || 0) + 1;
   // Department browsing is shared. Class/student access remains enforced by RLS,
-  // and staff assignments may span any number of departments.
+  // and approved Staff can access every shared class.
   return {departments, classes, summaries: dailySummaries.filter((item) => item.hour === hour),
-    dailySummaries, enrollmentCounts, accounts, assignmentClasses, accountsError};
+    dailySummaries, enrollmentCounts, accounts, accountsError};
 }
 
 export type DepartmentAttendanceCounts = {
@@ -148,7 +147,6 @@ export function getCloudHourProgress(
 
 export async function approveWithAccess(user: string, role: 'staff' | 'hod', target?: string) {
   if (role === 'hod' && !target) throw new Error('Select an HOD department.');
-  if (role === 'staff' && target) throw new Error('Staff access is assigned automatically.');
   await rpc('approve_account_with_access', {p_user: user, p_role: role,
     p_class: null, p_department: role === 'hod' ? target : null});
 }

@@ -32,8 +32,10 @@ personal access token, database password or service-role key in a public variabl
 
 See [supabase/README.md](supabase/README.md) for the setup sequence. Fresh
 projects run `schema.sql` once; only bootstrap a Principal if one is not already
-approved. Then apply `management_update.sql` and the BCA Year 2 roster seed.
-The connected project has `staff_bca_default_access_update.sql` applied and
+approved. Then apply `management_update.sql` and import the authorized roster
+directly into Supabase using the institution's approved private process. Student
+names and register numbers are not stored in this repository.
+The connected project has `staff_all_class_access_update.sql` applied and
 verified; review and approve it before applying to another project. Never rerun
 the initial schema on an existing database. Other phone-only
 prototype records are not uploaded or treated as college records automatically.
@@ -43,16 +45,15 @@ prototype records are not uploaded or treated as college records automatically.
 - Shared Supabase login loads the protected database role; no role selector at login.
 - The original blue banner and department card grid are shared across dashboards.
   Every approved user can browse department names. Principal sees all class data;
-  HOD sees data for assigned departments. Staff teaching assignments can span
-  departments: an AIML staff member can be assigned BCA programming classes.
+  HOD sees data for assigned departments. Approved Staff can view and mark
+  attendance in every shared class.
 - Tap a department card, choose its year/class, then open its student members.
-  Shared classes open cloud attendance. Once the approved Staff access migration
-  is applied, BCA Second Year · Section A opens the original hour/student marking
-  screen backed by cloud attendance; it cannot use device-only attendance.
-  Unlinked classes elsewhere retain the saved roster preview; generated rosters
-  are clearly labelled as samples. Staff can use the device-only marking, review
-  and receipt flow for those other prototype rosters; these local submissions are
-  not shared with management. Select a date/hour in a shared class. Counts show Students,
+  All shared classes use cloud attendance for approved Staff; Principal and HOD
+  review shared classes from the management view. The official roster is loaded
+  from Supabase for all linked classes. Unlinked
+  classes do not expose a local copy of student data; attendance cannot be marked
+  or submitted on-device.
+  Select a date/hour in a shared class. Counts show Students,
   Present, Absent, OD, Informed Leave and Unmarked for that exact session.
 - Principal's dashboard shows the live date, active student headcount, and today's
   Present, Absent, OD and Informed Leave totals in a daily overview. Department
@@ -72,8 +73,8 @@ prototype records are not uploaded or treated as college records automatically.
   while visible. Other dashboards/classes refresh every 30/20 seconds. There is no
   offline write queue.
 - Principal sees account emails/roles and chooses Staff or HOD during approval.
-  Staff approval automatically grants the existing BCA Second Year · Section A
-  class after the approved migration; HOD approval still requires a department.
+  Approved Staff can access every shared class without per-class assignment.
+  HOD access remains limited to the assigned department.
   Principal can reject a pending Staff/HOD account; this requires the separately
   reviewed `reject_pending_account_update.sql` migration, which is applied to the
   connected project.
@@ -96,5 +97,5 @@ RLS and concurrent-write tests described in `supabase/README.md`.
 - `services/managementRepository.ts`: cloud reads, counts and attendance mutations.
 - `services/cloud.ts`: authenticated Supabase HTTP transport and session persistence.
 - `providers/`: authentication state; `supabase/`: SQL setup and updates.
-- Local marking routes are available to approved Staff via the saved roster screen
-  and clearly labelled device-only. Shared classes use the cloud marking/review flow.
+- Attendance marking, review, and receipts use the shared cloud workflow. Roster
+  previews without a shared backend class are read-only.

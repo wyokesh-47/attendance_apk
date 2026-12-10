@@ -13,6 +13,7 @@ import {
   colors,
 } from '@/components/ui';
 import {register as registerAccount} from '@/services/cloud';
+import {backOrReplace} from '@/navigation/back';
 
 export default function RegistrationScreen() {
   const [name, setName] = useState('');
@@ -44,7 +45,7 @@ export default function RegistrationScreen() {
 
   return (
     <Page scroll>
-      <AppHeader title="Create staff account" onBack={() => router.back()} />
+      <AppHeader title="Create staff account" onBack={() => backOrReplace('/')} />
       <View style={styles.content}>
         <Text style={styles.title}>Create staff account</Text>
         <Text style={styles.subtitle}>
@@ -101,7 +102,7 @@ export default function RegistrationScreen() {
           />
         </View>
         <Text style={styles.note}>
-          New staff registrations stay pending until Principal approval. You will receive access after approval and class assignment.
+          New staff registrations stay pending until Principal approval. Approved Staff can access all shared classes.
         </Text>
       </View>
     </Page>

@@ -1,5 +1,5 @@
 import {describe, expect, it} from '@jest/globals';
-import {getHourPresentation, resolveHourSubmission} from '@/components/hourStatus';
+import {getHourPresentation} from '@/components/hourStatus';
 
 describe('hour submission indicator', () => {
   it('does not mark an empty roster complete', () => {
@@ -12,10 +12,5 @@ describe('hour submission indicator', () => {
 
   it('shows the submission check only for a submitted session', () => {
     expect(getHourPresentation(55, 55, true)).toEqual({complete: true, submitted: true});
-  });
-
-  it('ignores local-only receipts for cloud-backed classes but preserves other local classes', () => {
-    expect(resolveHourSubmission(true, false, true)).toBe(false);
-    expect(resolveHourSubmission(false, false, true)).toBe(true);
   });
 });

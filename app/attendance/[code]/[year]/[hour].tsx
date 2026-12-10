@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@/components/icons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -27,22 +27,15 @@ import {
   HOURS,
   getClassroomLabel,
   getHourTimingStatus,
-  getStudents,
   searchStudents,
 } from '@/data/demoData';
 import {firstParam, resolveClassroom} from '@/navigation/routeParams';
-import {
-  getAttendance,
-  getSubmission,
-  markAllPresent,
-  setStudentStatus,
-} from '@/services/attendanceRepository';
+import {backOrReplace} from '@/navigation/back';
 import {cloudAttendanceMap, cloudStudents, collegeToday, getClassAttendance, markAllCloudPresent, openAttendanceSession, saveAttendanceChange} from '@/services/managementRepository';
 import type {
   AttendanceMap,
   AttendanceStatus,
   DemoStudent,
-  SubmissionReceipt,
 } from '@/types/attendance';
 import type {ClassAttendanceData} from '@/types/management';
 
@@ -58,26 +51,18 @@ export default function AttendanceScreen() {
   const classroom = resolveClassroom(params.code, params.year);
   const hour = firstParam(params.hour);
   const validHour = hour && HOURS.includes(hour) ? hour : '';
-  const cloudBacked = classroom?.department.code === 'BCA' && classroom.year === 2;
   const classId = firstParam(params.classId);
   const attendanceDate = firstParam(params.date) || collegeToday();
-  const localStudents = useMemo(
-    () => (classroom ? getStudents(classroom) : []),
-    [classroom?.department.code, classroom?.year],
-  );
   const [attendance, setAttendance] = useState<AttendanceMap>({});
   const [cloudData, setCloudData] = useState<ClassAttendanceData | null>(null);
-  const [receipt, setReceipt] = useState<SubmissionReceipt | null>(null);
   const [selectedStudent, setSelectedStudent] = useState<DemoStudent | null>(null);
   const [query, setQuery] = useState('');
   const [onlyUnmarked, setOnlyUnmarked] = useState(params.unmarked === '1');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const students = cloudBacked ? (cloudData ? cloudStudents(cloudData) : []) : localStudents;
-  const attendanceSubmitted = cloudBacked
-    ? cloudData?.session?.status === 'submitted'
-    : receipt !== null;
+  const students = cloudData ? cloudStudents(cloudData) : [];
+  const attendanceSubmitted = cloudData?.session?.status === 'submitted';
 
   useEffect(() => {
     let active = true;
@@ -85,44 +70,26 @@ export default function AttendanceScreen() {
     setError('');
     setCloudData(null);
     setAttendance({});
-    setReceipt(null);
     async function load() {
       if (!classroom || !validHour) {
         setError('Class or hour not found.');
         setLoading(false);
         return;
       }
-      if (cloudBacked) {
-        if (!classId) {
-          setError('Open this class from the BCA Second Year department page after Staff approval.');
-          setLoading(false);
-          return;
-        }
-        try {
-          const result = await getClassAttendance(classId, attendanceDate, Number(validHour.replace('Hour ', '')));
-          if (active) {
-            setCloudData(result);
-            setAttendance(cloudAttendanceMap(result));
-          }
-        } catch (reason) {
-          if (active) setError(reason instanceof Error ? reason.message : 'Could not load cloud attendance.');
-        } finally {
-          if (active) setLoading(false);
-        }
+      if (!classId) {
+        setError('Choose this shared class from the department page and refresh before marking attendance.');
+        setLoading(false);
         return;
       }
       try {
-        const [savedAttendance, savedReceipt] = await Promise.all([
-          getAttendance(classroom, validHour),
-          getSubmission(classroom, validHour),
-        ]);
+        const result = await getClassAttendance(classId, attendanceDate, Number(validHour.replace('Hour ', '')));
         if (active) {
-          setAttendance(savedAttendance);
-          setReceipt(savedReceipt);
+          setCloudData(result);
+          setAttendance(cloudAttendanceMap(result));
         }
       } catch (reason) {
         if (active) {
-          setError(reason instanceof Error ? reason.message : 'Could not load attendance.');
+          setError(reason instanceof Error ? reason.message : 'Could not load shared attendance.');
         }
       } finally {
         if (active) setLoading(false);
@@ -132,10 +99,30 @@ export default function AttendanceScreen() {
     return () => {
       active = false;
     };
-  }, [attendanceDate, classId, classroom?.department.code, classroom?.year, cloudBacked, validHour]);
+  }, [attendanceDate, classId, classroom?.department.code, classroom?.year, validHour]);
+
+  useFocusEffect(useCallback(() => {
+    if (!classroom || !validHour || !classId || selectedStudent || saving) return;
+    let active = true;
+    async function refresh() {
+      try {
+        const result = await getClassAttendance(classId, attendanceDate, Number(validHour.replace('Hour ', '')));
+        if (active) {
+          setCloudData(result);
+          setAttendance(cloudAttendanceMap(result));
+          setError('');
+        }
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : 'Could not refresh shared attendance.');
+      }
+    }
+    void refresh();
+    const timer = setInterval(() => {void refresh();}, 10000);
+    return () => {active = false; clearInterval(timer);};
+  }, [attendanceDate, classId, classroom?.department.code, classroom?.year, saving, selectedStudent, validHour]));
 
   async function refreshCloudAttendance(): Promise<ClassAttendanceData> {
-    if (!classId || !cloudBacked) throw new Error('Shared cloud class is unavailable.');
+    if (!classId) throw new Error('Shared cloud class is unavailable.');
     const result = await getClassAttendance(classId, attendanceDate, Number(validHour.replace('Hour ', '')));
     setCloudData(result);
     setAttendance(cloudAttendanceMap(result));
@@ -157,26 +144,21 @@ export default function AttendanceScreen() {
     setSaving(true);
     setError('');
     try {
-      if (cloudBacked) {
-        let current = cloudData;
-        if (!current) throw new Error('Cloud attendance is not loaded. Refresh before retrying.');
-        if (!current.session) {
-          await openAttendanceSession(classId, attendanceDate, Number(validHour.replace('Hour ', '')));
-          current = await refreshCloudAttendance();
-        }
-        if (!current.session) throw new Error('Could not open the shared attendance session.');
-        const enrollment = current.students.find((item) => item.students.register_number === selectedStudent.registerNumber);
-        if (!enrollment) throw new Error('Student is not enrolled in this shared class.');
-        await saveAttendanceChange(current, enrollment.id, status, '', false);
-        setSelectedStudent(null);
-        try {
-          await refreshCloudAttendance();
-        } catch {
-          setError('Attendance was saved to the cloud, but updated totals could not be loaded. Reopen this hour to refresh.');
-        }
-      } else {
-        setAttendance(await setStudentStatus(classroom, validHour, selectedStudent.registerNumber, status));
-        setSelectedStudent(null);
+      let current = cloudData;
+      if (!current) throw new Error('Cloud attendance is not loaded. Refresh before retrying.');
+      if (!current.session) {
+        await openAttendanceSession(classId, attendanceDate, Number(validHour.replace('Hour ', '')));
+        current = await refreshCloudAttendance();
+      }
+      if (!current.session) throw new Error('Could not open the shared attendance session.');
+      const enrollment = current.students.find((item) => item.students.register_number === selectedStudent.registerNumber);
+      if (!enrollment) throw new Error('Student is not enrolled in this shared class.');
+      await saveAttendanceChange(current, enrollment.id, status, '', false);
+      setSelectedStudent(null);
+      try {
+        await refreshCloudAttendance();
+      } catch {
+        setError('Attendance was saved to the cloud, but updated totals could not be loaded. Reopen this hour to refresh.');
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save status.');
@@ -190,22 +172,18 @@ export default function AttendanceScreen() {
     setSaving(true);
     setError('');
     try {
-      if (cloudBacked) {
-        let current = cloudData;
-        if (!current) throw new Error('Cloud attendance is not loaded. Refresh before retrying.');
-        if (!current.session) {
-          await openAttendanceSession(classId, attendanceDate, Number(validHour.replace('Hour ', '')));
-          current = await refreshCloudAttendance();
-        }
-        if (!current.session) throw new Error('Could not open the shared attendance session.');
-        await markAllCloudPresent(current.session);
-        try {
-          await refreshCloudAttendance();
-        } catch {
-          setError('All students were marked in the cloud, but updated totals could not be loaded. Reopen this hour to refresh.');
-        }
-      } else {
-        setAttendance(await markAllPresent(classroom, validHour));
+      let current = cloudData;
+      if (!current) throw new Error('Cloud attendance is not loaded. Refresh before retrying.');
+      if (!current.session) {
+        await openAttendanceSession(classId, attendanceDate, Number(validHour.replace('Hour ', '')));
+        current = await refreshCloudAttendance();
+      }
+      if (!current.session) throw new Error('Could not open the shared attendance session.');
+      await markAllCloudPresent(current.session);
+      try {
+        await refreshCloudAttendance();
+      } catch {
+        setError('All students were marked in the cloud, but updated totals could not be loaded. Reopen this hour to refresh.');
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not mark all present.');
@@ -231,7 +209,8 @@ export default function AttendanceScreen() {
         code: selectedClassroom.department.code,
         year: String(selectedClassroom.year),
         hour: validHour,
-        ...(cloudBacked ? {classId, date: attendanceDate} : {}),
+        classId,
+        date: attendanceDate,
       },
     });
   }
@@ -240,7 +219,15 @@ export default function AttendanceScreen() {
     <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <AppHeader
         title={timing ? `${validHour} · ${timing.timeLabel}` : validHour}
-        onBack={() => router.back()}
+        onBack={() => backOrReplace({
+          pathname: '/class/[code]/[year]',
+          params: {
+            code: classroom.department.code,
+            year: String(classroom.year),
+            classId,
+            date: attendanceDate,
+          },
+        })}
         onProfile={() => router.push('/profile')}
       />
       {loading ? (
@@ -259,9 +246,7 @@ export default function AttendanceScreen() {
               </Text>
             </View>
             <StatusSummary counts={counts} />
-            {receipt ? (
-              <DemoBanner text="SUBMITTED · Attendance is locked for editing" />
-            ) : attendanceSubmitted ? (
+            {attendanceSubmitted ? (
               <DemoBanner text="SUBMITTED · Attendance is locked for editing" />
             ) : isExpired ? (
               <DemoBanner text={`TIME ENDED · Attendance for ${validHour} closed at ${timing?.schedule.time}. Marking is locked.`} />

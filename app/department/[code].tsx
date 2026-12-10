@@ -2,12 +2,12 @@ import {router, useFocusEffect, useLocalSearchParams} from 'expo-router';
 import {useCallback, useRef, useState} from 'react';
 import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
 import {AppCard, AppHeader, ErrorMessage, Page, PrimaryButton, colors} from '@/components/ui';
-import {YearTile} from '@/components/tiles';
-import {DEPARTMENTS, STUDY_YEARS, getStudents} from '@/data/demoData';
+import {DEPARTMENTS, STUDY_YEARS} from '@/data/demoData';
 import {collegeToday, getDashboard} from '@/services/managementRepository';
 import {useAuth} from '@/providers/AuthProvider';
 import type {DashboardData} from '@/types/management';
-import {getVisibleStudyYears, isStaffBcaDemo} from '@/navigation/routeParams';
+import {getVisibleStudyYears} from '@/navigation/routeParams';
+import {backOrReplace} from '@/navigation/back';
 
 const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
 
@@ -33,11 +33,10 @@ export default function DepartmentMembersScreen() {
   const cloudDepartment = data?.departments.find((item) => item.code === code);
   const resolved = department ?? (cloudDepartment ? {...cloudDepartment, abbreviation: cloudDepartment.code} : null);
   const classes = data?.classes.filter((item) => item.departments.code === code) ?? [];
-  const staffBcaDemo = isStaffBcaDemo(code, profile?.role);
+  const staff = profile?.role === 'staff';
   const years = getVisibleStudyYears(classes.map((item) => item.study_year));
-  const staffBcaClass = classes.find((item) => item.study_year === 2 && item.section === 'A');
   return <View style={styles.screen}>
-    <AppHeader title={resolved?.name ?? code ?? 'Department'} onBack={() => router.back()} />
+    <AppHeader title={resolved?.name ?? code ?? 'Department'} onBack={() => backOrReplace(profile?.role === 'staff' ? '/home' : '/management')} />
     <Page scroll safeAreaEdges={['left','right','bottom']} style={styles.content}>
       <Text style={styles.title}>Choose a year</Text>
       <Text style={styles.text}>Open a class to see its student members and attendance.</Text>
@@ -45,40 +44,32 @@ export default function DepartmentMembersScreen() {
       {error ? <ErrorMessage>{error}</ErrorMessage> : null}
       {!loading && resolved ? years.map((year) => {
         const linked = classes.filter((item) => item.study_year === year);
-        if (staffBcaDemo && year === 2) return staffBcaClass && department ? <YearTile key={year}
-          classroom={{department, year: 2}}
-          count={data?.enrollmentCounts[staffBcaClass.id] ?? 0}
-          onPress={() => router.push({pathname: '/class/[code]/[year]', params: {
-            code: 'BCA', year: '2', classId: staffBcaClass.id, date: selectedDate,
-          }})}
-        /> : <AppCard key={year} style={styles.classCard}>
-          <Text style={styles.heading}>Second Year</Text>
-          <Text style={styles.text}>The shared Second Year class is unavailable. Ask the Principal to approve your Staff account.</Text>
-        </AppCard>;
         if (linked.length) return <View key={year} style={styles.group}>
           <Text style={styles.heading}>{STUDY_YEARS[year - 1] ?? `Year ${year}`}</Text>
-          {linked.map((classroom) => <AppCard key={classroom.id} style={styles.classCard} onPress={() => code === 'BCA' && year === 2 && profile?.role === 'staff'
-            ? router.push({pathname: '/class/[code]/[year]', params: {code: 'BCA', year: '2', classId: classroom.id, date: selectedDate}})
+          {linked.map((classroom) => <AppCard key={classroom.id} style={styles.classCard} onPress={() => staff
+            ? router.push({pathname: '/class/[code]/[year]', params: {
+              code: classroom.departments.code, year: String(classroom.study_year), classId: classroom.id, date: selectedDate,
+            }})
             : router.push({pathname: '/class-attendance' as any, params: {classId: classroom.id, date: selectedDate, hour: String(selectedHour)}})}>
             <Text style={styles.heading}>Section {classroom.section}</Text>
             <Text style={styles.text}>{data?.enrollmentCounts[classroom.id] ?? 0} student members</Text>
-            {code === 'BCA' && year === 2 && !data?.enrollmentCounts[classroom.id] ?
-              <Text style={styles.preview}>The shared student roster is unavailable, so attendance cannot be submitted.</Text> : null}
+            {!data?.enrollmentCounts[classroom.id] ?
+              <Text style={styles.preview}>No active students are linked to this shared class.</Text> : null}
             <Text style={styles.link}>Open {selectedDate} · Hour {selectedHour} attendance</Text>
           </AppCard>)}
-          {(code !== 'BCA' || year !== 2) && department && year <= 3 &&
-            linked.every((item) => !data?.enrollmentCounts[item.id]) ?
-              <PrimaryButton label="View saved roster preview" onPress={() => router.push({pathname: '/members' as any, params: {code: department.code, year: String(year)}})} /> : null}
+          {linked.every((item) => !data?.enrollmentCounts[item.id]) ?
+            <PrimaryButton label="View saved roster preview" onPress={() => router.push({pathname: '/members' as any, params: {
+              code: linked[0].departments.code,
+              year: String(linked[0].study_year),
+              classId: linked[0].id,
+              date: selectedDate,
+            }})} /> : null}
         </View>;
         if (!department || year > 3) return null;
-        if (code === 'BCA' && year === 2) return <AppCard key={year} style={styles.classCard}>
-          <Text style={styles.heading}>Shared class not available</Text>
-          <Text style={styles.text}>BCA Second Year · Section A attendance is available only through the shared cloud class. Ask the Principal to approve your Staff account; access is granted automatically.</Text>
-        </AppCard>;
-        const classroom = {department, year};
         return <View key={year} style={styles.group}>
-          <YearTile classroom={classroom} count={getStudents(classroom).length} onPress={() => router.push({pathname: '/members' as any, params: {code: department.code, year: String(year)}})} />
-          <Text style={styles.preview}>Saved roster preview · No shared class linked to this account</Text>
+          <Text style={styles.preview}>{staff
+            ? 'No shared class is configured for this year. Ask the administrator to add the class in Supabase.'
+            : 'No shared class is configured for this year.'}</Text>
         </View>;
       }) : null}
       {!loading && !resolved ? <Text style={styles.text}>Department not found.</Text> : null}

@@ -31,6 +31,8 @@ describe('principal live attendance summary', () => {
         {present: 2, absent: 1, informed_leave: 1, od: 0},
         {present: 12, absent: 1, informed_leave: 0, od: 2},
         {present: 0, absent: 0, informed_leave: 0, od: 0},
+        {present: 0, absent: 0, informed_leave: 0, od: 0},
+        {present: 0, absent: 0, informed_leave: 0, od: 0},
       ],
       total: {present: 14, absent: 2, informed_leave: 1, od: 2},
     });

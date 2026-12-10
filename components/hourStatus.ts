@@ -4,7 +4,3 @@ export function getHourPresentation(marked: number, total: number, submitted: bo
     submitted,
   };
 }
-
-export function resolveHourSubmission(cloudBacked: boolean, cloudSubmitted: boolean, localSubmitted: boolean): boolean {
-  return cloudBacked ? cloudSubmitted : localSubmitted;
-}

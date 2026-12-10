@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@/components/icons';
 import {useAuth} from '@/providers/AuthProvider';
+import {backOrReplace} from '@/navigation/back';
 
 import {
   AppCard,
@@ -32,7 +33,7 @@ export default function ProfileScreen() {
   }
   return (
     <View style={styles.screen}>
-      <AppHeader title="Account profile" onBack={() => router.back()} />
+      <AppHeader title="Account profile" onBack={() => backOrReplace(profile?.role === 'staff' ? '/home' : '/management')} />
       <Page scroll style={styles.page}>
         <View style={styles.avatar}>
           <MaterialCommunityIcons

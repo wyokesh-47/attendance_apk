@@ -120,7 +120,7 @@ describe('class attendance and account management', () => {
       p_session: 'session-1', p_expected_version: 5,
     });
   });
-  it('approves HOD with a department and automatically grants Staff access', async () => {
+  it('approves HOD with a department and Staff without per-class assignment', async () => {
     await approveWithAccess('hod-user', 'hod', 'department-1');
     await approveWithAccess('staff-user', 'staff');
     expect(mockRpc).toHaveBeenNthCalledWith(1, 'approve_account_with_access', {p_user: 'hod-user', p_role: 'hod', p_class: null, p_department: 'department-1'});
@@ -149,10 +149,10 @@ describe('class attendance and account management', () => {
     expect(mockRpc).toHaveBeenCalledWith('list_managed_accounts');
     expect(dashboard.accounts).toEqual([account]);
   });
-  it('requires a department for HOD and prevents manual Staff class assignment', async () => {
+  it('requires a department for HOD but not a class for Staff', async () => {
     await expect(approveWithAccess('user', 'hod', '')).rejects.toThrow('department');
-    await expect(approveWithAccess('user', 'staff', 'class-1')).rejects.toThrow('automatically');
-    expect(mockRpc).not.toHaveBeenCalled();
+    await approveWithAccess('staff-user', 'staff');
+    expect(mockRpc).toHaveBeenCalledWith('approve_account_with_access', {p_user: 'staff-user', p_role: 'staff', p_class: null, p_department: null});
   });
   it('loads one daily summary set, scopes the selected hour, and does not request the Principal directory for an HOD', async () => {
     const hourThree = {session_id: 'session-3', class_id: 'class-1', attendance_date: '2026-11-09', hour: 3,
@@ -187,17 +187,20 @@ describe('class attendance and account management', () => {
       total_students: 105, present: 128, absent: 7, od: 3, informed_leave: 2,
     });
   });
-  it('lets Principal assign any class active on the selected attendance date', async () => {
+  it('loads all shared classes and their active student counts', async () => {
     const activeClass = {...data.classroom, study_year: 2};
+    const emptyClass = {...data.classroom, id: 'empty-class', study_year: 3};
     mockRows.mockResolvedValue([]);
     mockRows.mockResolvedValueOnce([activeClass.departments]);
-    mockRows.mockResolvedValueOnce([activeClass]);
+    mockRows.mockResolvedValueOnce([activeClass, emptyClass]);
+    mockRows.mockResolvedValueOnce([]);
+    mockRows.mockResolvedValueOnce([{class_id: activeClass.id}]);
     mockRpc.mockResolvedValueOnce([]);
 
     const result = await getDashboard('2026-11-09', 1, true);
 
-    expect(result.classes).toEqual([activeClass]);
-    expect(result.assignmentClasses).toEqual([activeClass]);
+    expect(result.classes).toEqual([activeClass, emptyClass]);
+    expect(result.enrollmentCounts).toEqual({[activeClass.id]: 1});
     expect(mockRows).toHaveBeenCalledTimes(4);
   });
   it('loads the staff identities who opened and submitted a shared attendance session', async () => {

@@ -4,32 +4,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { HourTile } from '@/components/tiles';
-import {resolveHourSubmission} from '@/components/hourStatus';
 import { AppHeader, ErrorMessage, Page, PrimaryButton, colors } from '@/components/ui';
 import {
   formatLiveDate,
   formatLiveTime,
   getCurrentActivePeriod,
   getHourTimingStatus,
-  getStudents,
   HOURS,
   getClassroomLabel,
 } from '@/data/demoData';
 import { firstParam, resolveClassroom } from '@/navigation/routeParams';
-import {
-  getAttendance,
-  getSubmission,
-} from '@/services/attendanceRepository';
+import {backOrReplace} from '@/navigation/back';
 import {collegeToday, getClassHourSummaries, getClassRosterCount, getCloudHourProgress} from '@/services/managementRepository';
-import type { SubmissionReceipt } from '@/types/attendance';
 import type {CloudSummary} from '@/types/management';
 
 export default function HourSelectionScreen() {
   const params = useLocalSearchParams<{code: string; year: string; classId?: string; date?: string}>();
   const classroom = resolveClassroom(params.code, params.year);
-  const code = firstParam(params.code).toUpperCase();
-  const year = Number(firstParam(params.year));
-  const cloudBacked = code === 'BCA' && year === 2;
   const classId = firstParam(params.classId);
   const date = firstParam(params.date) || collegeToday();
   const [now, setNow] = useState(() => new Date());
@@ -45,20 +36,30 @@ export default function HourSelectionScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => {
-    if (!cloudBacked || !classId) return;
+    if (!classroom || !classId) return;
     let active = true;
+    async function refresh() {
+      try {
+        const [rosterCount, summaries] = await Promise.all([
+          getClassRosterCount(classId, date),
+          getClassHourSummaries(classId, date),
+        ]);
+        if (active) {
+          setCloudHourData({classId, date, rosterCount, summaries});
+          setCloudRosterError('');
+        }
+      } catch (reason) {
+        if (active) setCloudRosterError(reason instanceof Error ? reason.message : 'Could not load the shared class roster.');
+      } finally {
+        if (active) setCloudLoading(false);
+      }
+    }
     setCloudRosterError('');
     setCloudLoading(true);
-    void Promise.all([getClassRosterCount(classId, date), getClassHourSummaries(classId, date)])
-      .then(([rosterCount, summaries]) => {
-        if (active) setCloudHourData({classId, date, rosterCount, summaries});
-      })
-      .catch((reason: unknown) => {
-        if (active) setCloudRosterError(reason instanceof Error ? reason.message : 'Could not load the shared class roster.');
-      })
-      .finally(() => {if (active) setCloudLoading(false);});
-    return () => {active = false;};
-  }, [classId, cloudBacked, date]));
+    void refresh();
+    const timer = setInterval(() => {void refresh();}, 15000);
+    return () => {active = false; clearInterval(timer);};
+  }, [classId, classroom?.department.code, classroom?.year, date]));
 
   if (!classroom) {
     return (
@@ -67,20 +68,19 @@ export default function HourSelectionScreen() {
       </View>
     );
   }
-  if (cloudBacked && !classId) {
+  if (!classId) {
     return <View style={styles.invalid}>
-      <Text style={styles.subtitle}>Open BCA Second Year from the department page after Staff approval.</Text>
-      <PrimaryButton label="Back to BCA department" onPress={() => router.replace({pathname: '/department/[code]', params: {code: 'BCA'}})} />
+      <Text style={styles.subtitle}>Choose a shared class from the department page, then refresh if it is still unavailable.</Text>
+      <PrimaryButton label="Back to department" onPress={() => router.replace({pathname: '/department/[code]', params: {code: classroom?.department.code ?? firstParam(params.code)}})} />
     </View>;
   }
-  const students = cloudBacked ? [] : getStudents(classroom);
   const currentCloudHourData = cloudHourData?.classId === classId && cloudHourData.date === date ? cloudHourData : null;
-  const totalStudents = cloudBacked ? currentCloudHourData?.rosterCount ?? 0 : students.length;
+  const totalStudents = currentCloudHourData?.rosterCount ?? 0;
   const activePeriod = getCurrentActivePeriod(now);
 
   return (
     <View style={styles.screen}>
-      <AppHeader title="Select an hour" onBack={() => router.back()} />
+      <AppHeader title="Select an hour" onBack={() => backOrReplace({pathname: '/department/[code]', params: {code: classroom.department.code}})} />
       <Page scroll>
         {/* Live Clock and Period Card */}
         <View style={styles.liveClockCard}>
@@ -146,20 +146,19 @@ export default function HourSelectionScreen() {
         </View>
 
         <Text style={styles.title}>{getClassroomLabel(classroom)}</Text>
-        <Text style={styles.subtitle}>{cloudBacked && !currentCloudHourData
+        <Text style={styles.subtitle}>{!currentCloudHourData
           ? cloudLoading ? 'Loading shared roster…' : 'Shared roster unavailable'
           : `${totalStudents} students · Choose one of five hours`}</Text>
         {cloudRosterError ? <ErrorMessage>{cloudRosterError}</ErrorMessage> : null}
-        {cloudBacked && cloudLoading ? <ActivityIndicator style={styles.loader} color={colors.green} /> : null}
+        {cloudLoading ? <ActivityIndicator style={styles.loader} color={colors.green} /> : null}
         <View style={styles.tiles}>
-          {(!cloudBacked || currentCloudHourData) ? HOURS.map((hour) => (
+          {currentCloudHourData ? HOURS.map((hour) => (
             <HourStatusTile
               key={hour}
               classroom={classroom}
               hour={hour}
               total={totalStudents}
               now={now}
-              cloudBacked={cloudBacked}
               classId={classId}
               date={date}
               cloudSummaries={currentCloudHourData?.summaries}
@@ -176,7 +175,6 @@ function HourStatusTile({
   hour,
   total,
   now,
-  cloudBacked,
   classId,
   date,
   cloudSummaries,
@@ -185,59 +183,20 @@ function HourStatusTile({
   hour: string;
   total: number;
   now: Date;
-  cloudBacked: boolean;
   classId: string;
   date: string;
   cloudSummaries?: CloudSummary[];
 }) {
-  const [state, setState] = useState<{
-    marked: number;
-    receipt: SubmissionReceipt | null;
-    submitted: boolean;
-    error: string;
-  }>({
-    marked: 0,
-    receipt: null,
-    submitted: false,
-    error: '',
-  });
-
   const timing = getHourTimingStatus(hour, now);
   const isExpired = timing?.isExpired ?? false;
   const isActive = timing?.isActive ?? false;
 
-  useFocusEffect(
-    useCallback(() => {
-      if (cloudBacked) return;
-      let active = true;
-      setState((current) => ({...current, error: ''}));
-      void Promise.all([
-        getAttendance(classroom, hour),
-        getSubmission(classroom, hour),
-      ]).then(([attendance, receipt]) => {
-        if (active) {
-          setState({marked: Object.keys(attendance).length, receipt, submitted: receipt !== null, error: ''});
-        }
-      }).catch((reason: unknown) => {
-        if (active) {
-          setState((current) => ({
-            ...current,
-            error: reason instanceof Error ? reason.message : 'Could not load hour status.',
-          }));
-        }
-      });
-      return () => {
-        active = false;
-      };
-    }, [classId, cloudBacked, date, classroom.department.code, classroom.year, hour]),
-  );
-
-  const cloudProgress = cloudBacked && cloudSummaries
+  const cloudProgress = cloudSummaries
     ? getCloudHourProgress(classId, date, Number(hour.replace('Hour ', '')), total, cloudSummaries)
     : null;
-  const marked = cloudProgress?.marked ?? state.marked;
+  const marked = cloudProgress?.marked ?? 0;
   const hourTotal = cloudProgress?.total ?? total;
-  const submitted = resolveHourSubmission(cloudBacked, cloudProgress?.submitted ?? false, state.submitted);
+  const submitted = cloudProgress?.submitted ?? false;
 
   function handlePress() {
     if (isExpired && !submitted) {
@@ -254,7 +213,8 @@ function HourStatusTile({
         code: classroom.department.code,
         year: String(classroom.year),
         hour,
-        ...(cloudBacked ? {classId, date} : {}),
+        classId,
+        date,
       },
     });
   }
@@ -272,7 +232,6 @@ function HourStatusTile({
         submitted={submitted}
         onPress={handlePress}
       />
-      {state.error ? <Text style={styles.loadError}>{state.error}</Text> : null}
     </View>
   );
 }
@@ -379,7 +338,6 @@ const styles = StyleSheet.create({
   title: {fontSize: 24, fontWeight: '800', color: colors.ink},
   subtitle: {fontSize: 14, color: colors.muted, marginTop: 5},
   tiles: {gap: 12, marginTop: 20},
-  loadError: {color: '#B42318', fontSize: 12, paddingHorizontal: 10, paddingBottom: 8},
   loader: {marginVertical: 16},
   invalid: {
     flex: 1,

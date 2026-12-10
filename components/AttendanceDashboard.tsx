@@ -156,7 +156,7 @@ export default function AttendanceDashboard() {
           code: department.code, date: today, hour: '1',
         }} as Href)} />)}</View>
       {!departments.length ? <Text style={styles.text}>No matching departments.</Text> : null}
-      <Text style={styles.hint}>{staff ? 'Choose any department. Your teaching assignments can include classes from different departments.' : 'Choose a department to view its classes and attendance.'}</Text>
+      <Text style={styles.hint}>{staff ? 'Approved Staff can mark attendance in all shared classes.' : 'Choose a department to view its classes and attendance.'}</Text>
       <PrimaryButton label="Refresh attendance" loading={loading} onPress={() => void load()} />
       {notice ? <Text accessibilityRole="alert" style={styles.success}>{notice}</Text> : null}
       {error ? <ErrorMessage>{error}</ErrorMessage> : null}
@@ -185,6 +185,7 @@ export default function AttendanceDashboard() {
             {reviewed.map((user) => <AppCard key={user.id} style={styles.accountCard}>
               <View style={styles.titleRow}><Text style={styles.cardTitle}>{user.name}</Text><Text style={styles.roleBadge}>{roleLabel(user.role)}</Text></View>
               <Text style={styles.text}>{user.email}</Text><Text style={styles.hint}>Account: {user.approval_status}</Text>
+              {user.approval_status === 'approved' && user.role === 'staff' ? <Text style={styles.hint}>Access: all shared classes</Text> : null}
               {user.approval_status === 'approved' && user.role === 'hod' ? <PrimaryButton label="Assign department" onPress={() => setAccount(user)} /> : null}
             </AppCard>)}
           </View>

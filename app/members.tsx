@@ -1,22 +1,56 @@
 import {router, useLocalSearchParams} from 'expo-router';
-import {useState} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {useEffect, useState} from 'react';
+import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
 import {AppCard, AppHeader, AppTextInput, ErrorMessage, Page, PrimaryButton, colors} from '@/components/ui';
 import {useAuth} from '@/providers/AuthProvider';
-import {DEPARTMENTS, getStudents, searchStudents, STUDY_YEARS} from '@/data/demoData';
+import {DEPARTMENTS, searchStudents, STUDY_YEARS} from '@/data/demoData';
 import {resolveClassroom, firstParam} from '@/navigation/routeParams';
+import {cloudStudents, collegeToday, getClassAttendance} from '@/services/managementRepository';
+import type {DemoStudent} from '@/types/attendance';
 
 export default function MembersPreview() {
   const {profile} = useAuth();
-  const params = useLocalSearchParams<{code: string; year: string}>();
+  const params = useLocalSearchParams<{code: string; year: string; classId?: string; date?: string}>();
   const code = firstParam(params.code).trim().toUpperCase();
   const yearParam = firstParam(params.year);
   const classroom = resolveClassroom(code, yearParam);
   const year = Number(yearParam);
-  const cloudAttendanceRequired = code === 'BCA' && year === 2;
+  const classId = firstParam(params.classId);
+  const date = firstParam(params.date) || collegeToday();
   const [query, setQuery] = useState('');
-  const students = classroom ? getStudents(classroom) : [];
+  const [students, setStudents] = useState<DemoStudent[]>([]);
+  const [loading, setLoading] = useState(Boolean(classId));
+  const [error, setError] = useState('');
   const visible = searchStudents(students, query);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!classroom || !classId) {
+        setStudents([]);
+        setError('No shared class was selected. Open this roster from a shared class.');
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError('');
+      try {
+        const result = await getClassAttendance(classId, date, 1);
+        if (result.classroom.departments.code !== code || result.classroom.study_year !== year) {
+          throw new Error('The selected shared class does not match this department and year.');
+        }
+        if (active) setStudents(cloudStudents(result));
+      } catch (reason) {
+        if (active) {
+          setStudents([]);
+          setError(reason instanceof Error ? reason.message : 'Could not load the shared roster.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {active = false;};
+  }, [classId, code, date, year, classroom?.department.code, classroom?.year]);
   function goBack() {
     if (router.canGoBack()) {
       router.back();
@@ -29,22 +63,18 @@ export default function MembersPreview() {
   return <View style={styles.screen}>
     <AppHeader title="Student members" onBack={goBack} />
     <Page scroll safeAreaEdges={['left','right','bottom']} style={styles.content}>
-      {classroom && cloudAttendanceRequired ? <>
+      {classroom ? <>
         <Text style={styles.title}>{`${classroom.department.name} · ${STUDY_YEARS[year - 1]}`}</Text>
-        <ErrorMessage>BCA Second Year · Section A must use shared cloud attendance. Open it from the department page after the Principal approves your Staff account.</ErrorMessage>
-        <PrimaryButton label="Open shared BCA class" onPress={() => router.replace({pathname: '/department/[code]', params: {code}})} />
-      </> : classroom ? <>
-        <Text style={styles.title}>{`${classroom.department.name} · ${STUDY_YEARS[year - 1]}`}</Text>
-        <Text style={styles.subtitle}>{students.length} students · Saved app roster</Text>
+        <Text style={styles.subtitle}>{students.length} students · Shared roster</Text>
         <AppCard style={styles.preview}>
-          <Text style={styles.previewTitle}>Saved app roster</Text>
-          <Text style={styles.subtitle}>This roster is not linked to shared attendance for this account. Staff can try marking on this device below. Those marks and receipts stay on this phone and do not appear on Principal or HOD dashboards.</Text>
-          {students.some((student) => student.name.startsWith('Demo ')) ? <Text style={styles.subtitle}>This class contains generated sample student records.</Text> : null}
+          <Text style={styles.previewTitle}>Shared student list</Text>
+          <Text style={styles.subtitle}>Read-only roster loaded from the selected Supabase class.</Text>
         </AppCard>
-        {profile?.role === 'staff' ? <PrimaryButton label="Mark attendance (device only)" icon="clipboard-check-outline"
-          onPress={() => router.push({pathname: '/class/[code]/[year]', params: {code: classroom.department.code, year: String(year)}})} /> : null}
+        <PrimaryButton label="Back to shared classes" onPress={() => router.replace({pathname: '/department/[code]', params: {code}})} />
+        {loading ? <ActivityIndicator color={colors.green} /> : null}
+        {error ? <ErrorMessage>{error}</ErrorMessage> : null}
         <AppTextInput value={query} onChangeText={setQuery} placeholder="Search name or register number" accessibilityLabel="Search student members" />
-        {!visible.length ? <Text style={styles.subtitle}>No students found.</Text> : null}
+        {!loading && !error && !visible.length ? <Text style={styles.subtitle}>No students are enrolled in this shared class for the selected date.</Text> : null}
         {visible.map((student, index) => <AppCard key={student.registerNumber} style={styles.row}>
           <View style={styles.badge}><Text style={styles.number}>{index + 1}</Text></View>
           <View style={styles.student}><Text style={styles.name}>{student.name}</Text><Text style={styles.register}>{student.registerNumber}</Text></View>
